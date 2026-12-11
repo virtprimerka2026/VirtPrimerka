@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Виртуальная примерочная</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 35px 20px;
+    min-height: 100vh;
+    font-family: Arial, sans-serif;
+    background: #111;
+    color: white;
+}
+
+.container {
+    max-width: 480px;
+    margin: 0 auto;
+}
+
+header {
+    text-align: center;
+    margin: 35px 0 40px;
+}
+
+h1 {
+    font-size: 30px;
+    margin-bottom: 12px;
+}
+
+.subtitle {
+    color: #aaa;
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+.card {
+    display: block;
+    padding: 25px 22px;
+    margin-bottom: 20px;
+    border-radius: 18px;
+    background: #222;
+    border: 1px solid #383838;
+    text-decoration: none;
+    color: white;
+    transition: 0.2s;
+}
+
+.card:active {
+    transform: scale(0.98);
+}
+
+.icon {
+    font-size: 38px;
+    margin-bottom: 18px;
+}
+
+.card h2 {
+    font-size: 21px;
+    margin: 0 0 12px;
+}
+
+.card p {
+    color: #aaa;
+    font-size: 14px;
+    line-height: 1.5;
+    margin: 0 0 20px;
+}
+
+.card-button {
+    display: block;
+    text-align: center;
+    padding: 15px;
+    border-radius: 11px;
+    background: #d6a75c;
+    color: #111;
+    font-weight: bold;
+    font-size: 15px;
+}
+
+footer {
+    text-align: center;
+    color: #666;
+    font-size: 12px;
+    margin-top: 35px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <header>
+        <h1>Виртуальная примерочная</h1>
+        <p class="subtitle">
+            Подбирай одежду и создавай свой образ с помощью искусственного интеллекта
+        </p>
+    </header>
+
+    <a href="size.html" class="card">
+        <div class="icon">📏</div>
+        <h2>Определить размер</h2>
+        <p>
+            Укажи свои параметры тела и узнай, какой размер одежды тебе подходит.
+            Для мужчин и женщин.
+        </p>
+        <span class="card-button">Подобрать размер</span>
+    </a>
+
+    <a href="tryon.html" class="card">
+        <div class="icon">👕</div>
+        <h2>Виртуальная примерочная</h2>
+        <p>
+            Загрузи свою фотографию и фотографии одежды.
+            Посмотри, как выбранный образ будет выглядеть на тебе.
+        </p>
+        <span class="card-button">Перейти к примерке</span>
+    </a>
+
+    <footer>
+        Виртуальная примерочная
+    </footer>
+
+</div>
+
+</body>
+</html>

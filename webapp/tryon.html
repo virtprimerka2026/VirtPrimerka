@@ -1,0 +1,644 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Виртуальная примерочная</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 25px 20px;
+  font-family: Arial, sans-serif;
+  background: #111;
+  color: white;
+}
+
+.container { max-width: 480px; margin: auto; }
+
+h1 { text-align: center; font-size: 27px; }
+
+.subtitle {
+  text-align: center;
+  color: #aaa;
+  line-height: 1.5;
+  margin-bottom: 30px;
+}
+
+.card {
+  background: #222;
+  padding: 20px;
+  border-radius: 18px;
+  margin-bottom: 20px;
+}
+
+.upload {
+  display: block;
+  width: 100%;
+  padding: 16px;
+  margin-top: 12px;
+  border: 1px dashed #888;
+  border-radius: 12px;
+  color: white;
+  background: #333;
+  text-align: center;
+  cursor: pointer;
+}
+
+input[type="file"] { display: none; }
+
+button {
+  width: 100%;
+  padding: 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #d6a75c;
+  color: black;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  margin-top: 12px;
+}
+
+button:disabled { opacity: .55; cursor: wait; }
+
+.secondary {
+  background: #333;
+  color: white;
+  border: 1px solid #666;
+}
+
+.preview {
+  display: block;
+  max-width: 100%;
+  max-height: 300px;
+  margin: 12px auto 0;
+  border-radius: 12px;
+}
+
+.preview[hidden] { display: none !important; }
+
+.photo-item, .clothing-item {
+  background: #303030;
+  padding: 15px;
+  border-radius: 12px;
+  margin-top: 15px;
+}
+
+.remove {
+  background: #733b3b;
+  color: white;
+  padding: 11px;
+}
+
+#status {
+  text-align: center;
+  line-height: 1.5;
+  color: #d6a75c;
+  white-space: pre-wrap;
+}
+
+.counter, .hint {
+  color: #aaa;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+#resultCard { display: none; }
+
+.result-item {
+  background: #303030;
+  padding: 14px;
+  border-radius: 12px;
+  margin-top: 15px;
+}
+
+.result-image {
+  max-width: 100%;
+  border-radius: 12px;
+  display: block;
+  margin: 12px auto;
+}
+
+.result-link {
+  display: block;
+  color: white;
+  background: #444;
+  padding: 12px;
+  border-radius: 9px;
+  text-align: center;
+  margin-top: 8px;
+  text-decoration: none;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>Виртуальная примерочная</h1>
+
+<p class="subtitle">
+  Создай полный образ с помощью искусственного интеллекта
+</p>
+
+<div class="card">
+  <h3>1. Твои фотографии</h3>
+
+  <p class="hint">
+    Загрузи от одной до трёх фотографий.
+    Например: спереди, сбоку и сзади.
+    Для каждого снимка будет создан отдельный результат.
+  </p>
+
+  <p class="counter" id="personCounter">
+    Загружено: 0 из 3
+  </p>
+
+  <div id="personList"></div>
+
+  <button class="secondary" id="addPerson">
+    + Добавить фотографию
+  </button>
+</div>
+
+<div class="card">
+  <h3>2. Собери свой образ</h3>
+
+  <p class="hint">
+    Добавь от одного до трёх предметов:
+    одежду, обувь или аксессуары.
+    Все выбранные предметы будут использованы
+    в каждой генерации.
+  </p>
+
+  <p class="counter" id="clothingCounter">
+    Добавлено: 0 из 3
+  </p>
+
+  <div id="clothingList"></div>
+
+  <button class="secondary" id="addItem">
+    + Добавить предмет
+  </button>
+</div>
+
+<button id="tryButton">Создать образ</button>
+
+<p id="status" role="status"></p>
+
+<div class="card" id="resultCard">
+  <h3>Результаты примерки</h3>
+  <p class="counter" id="creditsInfo"></p>
+  <div id="results"></div>
+</div>
+
+<a
+  href="index.html"
+  class="upload"
+  style="text-decoration:none;text-align:center"
+>
+  ← На главную
+</a>
+
+</div>
+
+<script>
+const API_URL = "http://localhost:8001/api/tryon";
+
+const MAX_SIZE = 10 * 1024 * 1024;
+const MAX_PERSON_PHOTOS = 3;
+const MAX_ITEMS = 3;
+
+const personList = document.getElementById("personList");
+const clothingList = document.getElementById("clothingList");
+
+const addPersonButton = document.getElementById("addPerson");
+const addItemButton = document.getElementById("addItem");
+const tryButton = document.getElementById("tryButton");
+
+const personCounter = document.getElementById("personCounter");
+const clothingCounter = document.getElementById("clothingCounter");
+
+const status = document.getElementById("status");
+const resultCard = document.getElementById("resultCard");
+const resultsContainer = document.getElementById("results");
+const creditsInfo = document.getElementById("creditsInfo");
+
+let personId = 0;
+let itemId = 0;
+
+function setStatus(message) {
+  status.textContent = message;
+}
+
+function validateFile(file) {
+  if (!file) return false;
+
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    setStatus("Используй JPG, PNG или WEBP.");
+    return false;
+  }
+
+  if (file.size > MAX_SIZE) {
+    setStatus("Размер каждой фотографии не должен превышать 10 МБ.");
+    return false;
+  }
+
+  return true;
+}
+
+function clearUrl(url) {
+  if (url) URL.revokeObjectURL(url);
+}
+
+function clearResults() {
+  resultCard.style.display = "none";
+  resultsContainer.innerHTML = "";
+  creditsInfo.textContent = "";
+}
+
+function updateCounters() {
+  const personCount =
+    personList.querySelectorAll(".photo-item").length;
+
+  const clothingCount =
+    clothingList.querySelectorAll(".clothing-item").length;
+
+  personCounter.textContent =
+    "Загружено: " + personCount + " из " + MAX_PERSON_PHOTOS;
+
+  clothingCounter.textContent =
+    "Добавлено: " + clothingCount + " из " + MAX_ITEMS;
+
+  addPersonButton.disabled =
+    personCount >= MAX_PERSON_PHOTOS;
+
+  addItemButton.disabled =
+    clothingCount >= MAX_ITEMS;
+}
+
+function addPersonPhoto() {
+  const count = personList.querySelectorAll(".photo-item").length;
+
+  if (count >= MAX_PERSON_PHOTOS) {
+    setStatus("Можно загрузить максимум три фотографии человека.");
+    return;
+  }
+
+  const id = ++personId;
+
+  const item = document.createElement("div");
+  item.className = "photo-item";
+  item.dataset.id = id;
+
+  const title = document.createElement("h4");
+  title.textContent = "Фотография " + (count + 1);
+
+  const fileInput = document.createElement("input");
+  fileInput.type = "file";
+  fileInput.accept = "image/jpeg,image/png,image/webp";
+
+  const label = document.createElement("label");
+  label.className = "upload";
+  label.textContent = "📷 Загрузить фотографию";
+  label.appendChild(fileInput);
+
+  const preview = document.createElement("img");
+  preview.className = "preview";
+  preview.hidden = true;
+  preview.alt = "Фотография человека";
+
+  let fileUrl = null;
+  let personFile = null;
+
+  fileInput.addEventListener("change", function() {
+    const file = this.files[0];
+
+    if (!validateFile(file)) {
+      this.value = "";
+      return;
+    }
+
+    clearUrl(fileUrl);
+
+    personFile = file;
+    fileUrl = URL.createObjectURL(file);
+
+    preview.src = fileUrl;
+    preview.hidden = false;
+
+    label.firstChild.textContent = "Фотография загружена";
+
+    clearResults();
+    setStatus("");
+  });
+
+  const removeButton = document.createElement("button");
+  removeButton.className = "remove";
+  removeButton.textContent = "Удалить фотографию";
+
+  removeButton.addEventListener("click", function() {
+    clearUrl(fileUrl);
+    item.remove();
+
+    updateCounters();
+    clearResults();
+    renumberItems(personList, "Фотография");
+
+    setStatus("");
+  });
+
+  item.getFile = () => personFile;
+
+  item.append(
+    title,
+    label,
+    preview,
+    removeButton
+  );
+
+  personList.appendChild(item);
+
+  updateCounters();
+  clearResults();
+  setStatus("");
+}
+
+function addClothingItem() {
+  const count = clothingList.querySelectorAll(".clothing-item").length;
+
+  if (count >= MAX_ITEMS) {
+    setStatus("Можно добавить максимум три предмета.");
+    return;
+  }
+
+  const id = ++itemId;
+
+  const item = document.createElement("div");
+  item.className = "clothing-item";
+  item.dataset.id = id;
+
+  const title = document.createElement("h4");
+  title.textContent = "Предмет " + (count + 1);
+
+  const fileInput = document.createElement("input");
+  fileInput.type = "file";
+  fileInput.accept = "image/jpeg,image/png,image/webp";
+
+  const label = document.createElement("label");
+  label.className = "upload";
+  label.textContent = "📁 Загрузить фотографию предмета";
+  label.appendChild(fileInput);
+
+  const preview = document.createElement("img");
+  preview.className = "preview";
+  preview.hidden = true;
+  preview.alt = "Фотография предмета";
+
+  let fileUrl = null;
+  let clothingFile = null;
+
+  fileInput.addEventListener("change", function() {
+    const file = this.files[0];
+
+    if (!validateFile(file)) {
+      this.value = "";
+      return;
+    }
+
+    clearUrl(fileUrl);
+
+    clothingFile = file;
+    fileUrl = URL.createObjectURL(file);
+
+    preview.src = fileUrl;
+    preview.hidden = false;
+
+    label.firstChild.textContent = "Фотография загружена";
+
+    clearResults();
+    setStatus("");
+  });
+
+  const replaceButton = document.createElement("button");
+  replaceButton.className = "secondary";
+  replaceButton.textContent = "Заменить фотографию";
+  replaceButton.hidden = true;
+
+  replaceButton.addEventListener("click", () => fileInput.click());
+
+  fileInput.addEventListener("change", function() {
+    replaceButton.hidden = !clothingFile;
+  });
+
+  const removeButton = document.createElement("button");
+  removeButton.className = "remove";
+  removeButton.textContent = "Удалить предмет";
+
+  removeButton.addEventListener("click", function() {
+    clearUrl(fileUrl);
+    item.remove();
+
+    updateCounters();
+    clearResults();
+
+    renumberItems(clothingList, "Предмет");
+
+    setStatus("");
+  });
+
+  item.getFile = () => clothingFile;
+
+  item.append(
+    title,
+    label,
+    preview,
+    replaceButton,
+    removeButton
+  );
+
+  clothingList.appendChild(item);
+
+  updateCounters();
+  clearResults();
+  setStatus("");
+}
+
+function renumberItems(container, prefix) {
+  const items = container.children;
+
+  Array.from(items).forEach((item, index) => {
+    item.querySelector("h4").textContent =
+      prefix + " " + (index + 1);
+  });
+}
+
+addPersonButton.addEventListener("click", addPersonPhoto);
+addItemButton.addEventListener("click", addClothingItem);
+
+addPersonPhoto();
+addClothingItem();
+
+tryButton.addEventListener("click", async function() {
+  setStatus("");
+  clearResults();
+
+  const personItems = Array.from(
+    personList.querySelectorAll(".photo-item")
+  );
+
+  const clothingItems = Array.from(
+    clothingList.querySelectorAll(".clothing-item")
+  );
+
+  if (personItems.length === 0) {
+    setStatus("Загрузи хотя бы одну фотографию человека.");
+    return;
+  }
+
+  if (clothingItems.length === 0) {
+    setStatus("Добавь хотя бы один предмет одежды.");
+    return;
+  }
+
+  const personFiles = personItems.map(item => item.getFile());
+  const garmentFiles = clothingItems.map(item => item.getFile());
+
+  if (personFiles.some(file => !file)) {
+    setStatus("Загрузи фотографию для каждого добавленного ракурса.");
+    return;
+  }
+
+  if (garmentFiles.some(file => !file)) {
+    setStatus("Загрузи фотографию для каждого добавленного предмета.");
+    return;
+  }
+
+  const formData = new FormData();
+
+  personFiles.forEach(file => {
+    formData.append("person", file);
+  });
+
+  garmentFiles.forEach(file => {
+    formData.append("garment", file);
+  });
+
+  try {
+    tryButton.disabled = true;
+    addPersonButton.disabled = true;
+    addItemButton.disabled = true;
+
+    tryButton.textContent = "Создаём образы…";
+
+    setStatus(
+      "Отправляем фотографии в FASHN Agent Images.\n" +
+      "Будет создано отдельных генераций: " +
+      personFiles.length + ".\n" +
+      "Каждая генерация может занять несколько минут.\n" +
+      "Не закрывай страницу."
+    );
+
+    const response = await fetch(API_URL, {
+      method: "POST",
+      body: formData
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok && !data.generated_count) {
+      throw new Error(
+        data.details?.error?.message ||
+        data.details?.message ||
+        data.error ||
+        ("Ошибка сервера: " + response.status)
+      );
+    }
+
+    const generatedImages = Array.isArray(data.images)
+      ? data.images
+      : [];
+
+    if (generatedImages.length === 0) {
+      throw new Error(
+        data.error || "Не удалось получить готовые изображения."
+      );
+    }
+
+    generatedImages.forEach((result, index) => {
+      if (!result.success || !result.image_url) return;
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "result-item";
+
+      const heading = document.createElement("h4");
+      heading.textContent =
+        "Результат " + (result.view || index + 1);
+
+      const image = document.createElement("img");
+      image.className = "result-image";
+      image.src = result.image_url;
+      image.alt = "Результат примерки " + (index + 1);
+
+      const link = document.createElement("a");
+      link.className = "result-link";
+      link.href = result.image_url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = "Открыть изображение";
+
+      wrapper.append(heading, image, link);
+      resultsContainer.appendChild(wrapper);
+    });
+
+    creditsInfo.textContent =
+      "Общий расход: " +
+      (data.credits_used ?? "неизвестно") +
+      " кредитов.";
+
+    resultCard.style.display = "block";
+
+    if (data.partial) {
+      setStatus(
+        "Часть генераций завершилась успешно. " +
+        "Некоторые ракурсы не удалось обработать."
+      );
+    } else {
+      setStatus("Готово! Все изображения созданы.");
+    }
+
+    if (data.failed_views?.length) {
+      const warning = document.createElement("p");
+      warning.className = "hint";
+      warning.textContent =
+        "Не удалось создать результатов: " +
+        data.failed_views.length;
+
+      resultsContainer.appendChild(warning);
+    }
+
+    resultCard.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+
+  } catch (error) {
+    setStatus(
+      "Не удалось выполнить примерку.\n" +
+      (error.message || "Проверь подключение к серверу.")
+    );
+
+  } finally {
+    tryButton.disabled = false;
+    tryButton.textContent = "Создать образ";
+    updateCounters();
+  }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Виртуальная примерочная</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 25px 20px;
+            font-family: Arial, sans-serif;
+            background: #111111;
+            color: white;
+        }
+
+        .container {
+            max-width: 450px;
+            margin: auto;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 27px;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #aaa;
+            margin-bottom: 35px;
+        }
+
+        .card {
+            background: #222;
+            padding: 22px;
+            border-radius: 18px;
+            margin-bottom: 20px;
+        }
+
+        .upload {
+            display: block;
+            width: 100%;
+            padding: 18px;
+            margin-top: 15px;
+            border: 1px dashed #888;
+            border-radius: 12px;
+            color: white;
+            background: #333;
+            text-align: center;
+            cursor: pointer;
+        }
+
+        input {
+            display: none;
+        }
+
+        button {
+            width: 100%;
+            padding: 17px;
+            border: none;
+            border-radius: 12px;
+            background: #d6a75c;
+            color: black;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .preview {
+            max-width: 100%;
+            margin-top: 15px;
+            border-radius: 12px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Виртуальная примерочная</h1>
+
+    <p class="subtitle">
+        Примеряй одежду с помощью искусственного интеллекта
+    </p>
+
+    <div class="card">
+        <h3>1. Загрузи свою фотографию</h3>
+
+        <label class="upload" for="person">
+            📷 Выбрать фотографию
+        </label>
+
+        <input type="file" id="person" accept="image/*">
+
+        <img id="personPreview" class="preview" hidden>
+    </div>
+
+    <div class="card">
+        <h3>2. Выбери одежду</h3>
+
+        <label class="upload" for="clothes">
+            👕 Загрузить одежду
+        </label>
+
+        <input type="file" id="clothes" accept="image/*">
+
+        <img id="clothesPreview" class="preview" hidden>
+    </div>
+
+    <button onclick="tryOn()">
+        Примерить одежду
+    </button>
+
+    <p id="status"></p>
+
+</div>
+
+<script>
+    function preview(input, imageId) {
+        input.addEventListener("change", function() {
+            if (this.files[0]) {
+                const image = document.getElementById(imageId);
+                image.src = URL.createObjectURL(this.files[0]);
+                image.hidden = false;
+            }
+        });
+    }
+
+    preview(document.getElementById("person"), "personPreview");
+    preview(document.getElementById("clothes"), "clothesPreview");
+
+    function tryOn() {
+        document.getElementById("status").textContent =
+            "Скоро подключим искусственный интеллект!";
+    }
+</script>
+
+</body>
+</html>

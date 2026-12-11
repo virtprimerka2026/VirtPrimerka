@@ -1,0 +1,401 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Подойдёт ли мне этот размер?</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 24px 16px;
+    font-family: Arial, sans-serif;
+    background: #111;
+    color: white;
+}
+
+.container {
+    max-width: 500px;
+    margin: auto;
+}
+
+h1 {
+    text-align: center;
+    font-size: 26px;
+}
+
+.subtitle {
+    text-align: center;
+    color: #aaa;
+    line-height: 1.5;
+    margin-bottom: 25px;
+}
+
+.card {
+    background: #222;
+    padding: 20px;
+    border-radius: 16px;
+    margin-bottom: 18px;
+}
+
+h2 {
+    font-size: 19px;
+    margin-top: 0;
+}
+
+label {
+    display: block;
+    color: #ccc;
+    margin: 15px 0 7px;
+    font-size: 14px;
+}
+
+input, select {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid #555;
+    border-radius: 9px;
+    background: #333;
+    color: white;
+    font-size: 16px;
+}
+
+.instructions {
+    color: #ccc;
+    font-size: 14px;
+    line-height: 1.7;
+    padding-left: 20px;
+}
+
+.hint {
+    color: #999;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.upload {
+    display: block;
+    padding: 25px 15px;
+    text-align: center;
+    border: 1px dashed #d6a75c;
+    border-radius: 12px;
+    background: #292929;
+    cursor: pointer;
+    margin-top: 12px;
+}
+
+.upload input {
+    display: none;
+}
+
+#preview {
+    display: none;
+    width: 100%;
+    max-height: 350px;
+    object-fit: contain;
+    margin-top: 15px;
+    border-radius: 10px;
+}
+
+button {
+    width: 100%;
+    padding: 16px;
+    border: none;
+    border-radius: 12px;
+    background: #d6a75c;
+    color: #111;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 18px;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.secondary {
+    display: block;
+    text-align: center;
+    padding: 14px;
+    border: 1px solid #666;
+    border-radius: 12px;
+    color: white;
+    text-decoration: none;
+    margin-top: 12px;
+}
+
+.error {
+    color: #ff8888;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+#result {
+    display: none;
+    margin-top: 18px;
+    padding: 16px;
+    background: #292929;
+    border: 1px solid #d6a75c;
+    border-radius: 12px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>Подойдёт ли мне этот размер?</h1>
+
+<p class="subtitle">
+Проверь, насколько выбранная вещь соответствует параметрам твоего тела.
+</p>
+
+<div class="card">
+<h2>Как это работает?</h2>
+
+<ol class="instructions">
+<li>Измерь параметры своего тела и заполни форму.</li>
+<li>Открой карточку нужного товара в интернет-магазине.</li>
+<li>Найди таблицу размеров этого товара.</li>
+<li>Сделай скриншот таблицы и загрузи его ниже.</li>
+<li>Получи рекомендацию искусственного интеллекта.</li>
+</ol>
+
+<p class="hint">
+Измерения указывай в сантиметрах. Загружай чёткое изображение, на котором хорошо видны значения таблицы.
+</p>
+</div>
+
+<div class="card">
+<h2>Твои параметры</h2>
+
+<label for="gender">Пол</label>
+<select id="gender" required>
+<option value="">Выбрать</option>
+<option value="male">Мужской</option>
+<option value="female">Женский</option>
+</select>
+
+<label for="height">Рост (см)</label>
+<input type="number" id="height" min="1" max="250" step="0.1" placeholder="Например, 186">
+
+<label for="weight">Вес (кг)</label>
+<input type="number" id="weight" min="1" max="300" step="0.1" placeholder="Например, 78">
+
+<label for="chest">Обхват груди (см)</label>
+<input type="number" id="chest" min="1" max="200" step="0.1" placeholder="Например, 100">
+
+<label for="waist">Обхват талии (см)</label>
+<input type="number" id="waist" min="1" max="200" step="0.1" placeholder="Например, 85">
+
+<label for="hips">Обхват бёдер (см)</label>
+<input type="number" id="hips" min="1" max="200" step="0.1" placeholder="Например, 98">
+
+<label for="shoulders">Ширина плеч (см)</label>
+<input type="number" id="shoulders" min="1" max="100" step="0.1" placeholder="Например, 45">
+
+<label for="sleeve">Длина рукава (см)</label>
+<input type="number" id="sleeve" min="1" max="120" step="0.1" placeholder="Например, 64">
+
+<label for="legLength">Длина ноги от промежности до щиколотки (см)</label>
+<input type="number" id="legLength" min="1" max="150" step="0.1" placeholder="Например, 85">
+
+<label for="footLength">Длина стопы (см)</label>
+<input type="number" id="footLength" min="1" max="40" step="0.1" placeholder="Например, 27">
+
+<label for="footWidth">Ширина стопы (см)</label>
+<input type="number" id="footWidth" min="1" max="20" step="0.1" placeholder="Например, 10">
+
+<p class="hint">
+Заполняй измерения, которые относятся к выбранному товару.
+</p>
+</div>
+
+<div class="card">
+<h2>Информация о товаре</h2>
+
+<label for="category">Категория товара</label>
+<select id="category" required>
+<option value="">Выбрать категорию</option>
+<option value="Верхняя одежда">Верхняя одежда</option>
+<option value="Футболки и рубашки">Футболки и рубашки</option>
+<option value="Кофты и свитера">Кофты и свитера</option>
+<option value="Брюки и джинсы">Брюки и джинсы</option>
+<option value="Шорты">Шорты</option>
+<option value="Обувь">Обувь</option>
+<option value="Аксессуары">Аксессуары</option>
+</select>
+
+<label for="fit">Желаемая посадка</label>
+<select id="fit">
+<option value="Обычная">Обычная</option>
+<option value="Свободная">Свободная</option>
+<option value="Облегающая">Облегающая</option>
+</select>
+</div>
+
+<div class="card">
+<h2>Таблица размеров товара</h2>
+
+<p class="hint">
+Загрузи скриншот размерной таблицы из карточки товара. Искусственный интеллект изучит её и сопоставит значения с твоими параметрами.
+</p>
+
+<label class="upload" for="sizeChart">
+<strong>＋ Загрузить скриншот таблицы</strong>
+<p class="hint">Нажми, чтобы выбрать изображение</p>
+<input type="file" id="sizeChart" accept="image/png,image/jpeg,image/webp">
+</label>
+
+<img id="preview" alt="Предварительный просмотр таблицы">
+
+<p id="fileName" class="hint"></p>
+<p id="error" class="error"></p>
+
+<button type="button" id="checkButton">Проверить размер</button>
+
+<p class="hint" id="status">
+Загрузи таблицу и заполни необходимые параметры для проверки.
+</p>
+
+<div id="result"></div>
+</div>
+
+<a href="index.html" class="secondary">← На главную</a>
+
+</div>
+
+<script>
+const API_URL = "http://localhost:8001/api/size-check";
+
+const fileInput = document.getElementById("sizeChart");
+const preview = document.getElementById("preview");
+const fileName = document.getElementById("fileName");
+const error = document.getElementById("error");
+const statusText = document.getElementById("status");
+const result = document.getElementById("result");
+const checkButton = document.getElementById("checkButton");
+
+fileInput.addEventListener("change", () => {
+    error.textContent = "";
+    result.style.display = "none";
+    preview.style.display = "none";
+    fileName.textContent = "";
+
+    const file = fileInput.files[0];
+
+    if (!file) return;
+
+    const allowed = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowed.includes(file.type)) {
+        error.textContent = "Выбери изображение в формате JPG, PNG или WebP.";
+        fileInput.value = "";
+        return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+        error.textContent = "Размер изображения не должен превышать 10 МБ.";
+        fileInput.value = "";
+        return;
+    }
+
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+    fileName.textContent = "Выбран файл: " + file.name;
+});
+
+checkButton.addEventListener("click", async () => {
+    error.textContent = "";
+    result.style.display = "none";
+
+    const gender = document.getElementById("gender").value;
+    const category = document.getElementById("category").value;
+    const file = fileInput.files[0];
+
+    if (!gender) {
+        error.textContent = "Выбери пол.";
+        return;
+    }
+
+    if (!category) {
+        error.textContent = "Выбери категорию товара.";
+        return;
+    }
+
+    if (!file) {
+        error.textContent = "Сначала загрузи таблицу размеров товара.";
+        return;
+    }
+
+    const formData = new FormData();
+
+    const fields = [
+        "height",
+        "weight",
+        "chest",
+        "waist",
+        "hips",
+        "shoulders",
+        "sleeve",
+        "legLength",
+        "footLength",
+        "footWidth"
+    ];
+
+    formData.append("gender", gender);
+    formData.append("category", category);
+    formData.append("fit", document.getElementById("fit").value);
+    formData.append("sizeChart", file);
+
+    fields.forEach(id => {
+        const value = document.getElementById(id).value.trim();
+        if (value) {
+            formData.append(id, value);
+        }
+    });
+
+    checkButton.disabled = true;
+    checkButton.textContent = "Проверяем...";
+    statusText.textContent = "Отправляем данные на сервер. Подожди...";
+    
+    try {
+        const response = await fetch(API_URL, {
+            method: "POST",
+            body: formData
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || data.message || "Ошибка проверки. Код: " + response.status);
+        }
+
+        if (!data.analysis) {
+            throw new Error("Сервер не вернул результат анализа.");
+        }
+
+        result.textContent = data.analysis;
+        result.style.display = "block";
+        statusText.textContent = "Анализ завершён.";
+
+    } catch (err) {
+        error.textContent = err.message || "Не удалось связаться с сервером.";
+        statusText.textContent = "Проверка не выполнена.";
+    } finally {
+        checkButton.disabled = false;
+        checkButton.textContent = "Проверить размер";
+    }
+});
+</script>
+
+</body>
+</html>
