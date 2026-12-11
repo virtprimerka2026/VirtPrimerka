@@ -1,0 +1,5 @@
+aiogram
+aiohttp
+certifi
+python-dotenv
+openai
