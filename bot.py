@@ -1,7 +1,13 @@
 import asyncio
 import base64
+import hashlib
+import hmac
+import json
 import os
 import ssl
+import time
+from collections import defaultdict, deque
+from urllib.parse import parse_qsl
 
 import aiohttp
 import certifi
@@ -24,6 +30,24 @@ OPENAI_SIZE_CHECK_ENABLED = (
 )
 
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
+
+# Адрес Mini App. Дополнительные адреса можно перечислить через запятую
+# в переменной окружения CORS_ALLOWED_ORIGINS на Render.
+DEFAULT_MINIAPP_ORIGIN = "https://virtprimerka-miniapp-2026.onrender.com"
+CORS_ALLOWED_ORIGINS = {
+    origin.strip().rstrip("/")
+    for origin in os.getenv(
+        "CORS_ALLOWED_ORIGINS", DEFAULT_MINIAPP_ORIGIN
+    ).split(",")
+    if origin.strip()
+}
+
+# Ограничения запросов для одного Telegram-пользователя.
+# Счётчики хранятся в памяти и сбрасываются при перезапуске сервиса.
+TRYON_RATE_LIMIT = 3
+TRYON_RATE_WINDOW_SECONDS = 60 * 60
+TRYON_DAILY_LIMIT = 10
+user_tryon_requests = defaultdict(deque)
 
 if not BOT_TOKEN:
     raise ValueError("Не найден BOT_TOKEN в файле .env")
@@ -199,7 +223,107 @@ async def generate_one_view(
         "credits_used": credits_used
     }
 
+def verify_telegram_init_data(init_data):
+    """Проверяет подпись Telegram Mini App initData и возвращает ID пользователя."""
+    if not init_data or not isinstance(init_data, str):
+        return None
+
+    try:
+        if len(init_data) > 10000:
+            return None
+
+        parsed_items = parse_qsl(init_data, keep_blank_values=True)
+        # Повторяющиеся ключи отклоняем, чтобы избежать неоднозначной проверки.
+        if len(dict(parsed_items)) != len(parsed_items):
+            return None
+        data = dict(parsed_items)
+        received_hash = data.pop("hash", None)
+
+        if not received_hash:
+            return None
+
+        auth_date_raw = data.get("auth_date")
+        if not auth_date_raw:
+            return None
+
+        auth_date = int(auth_date_raw)
+        now = int(time.time())
+
+        # Не принимаем initData старше 24 часов или из будущего.
+        if auth_date > now + 60 or now - auth_date > 86400:
+            return None
+
+        data_check_string = "\n".join(
+            f"{key}={value}" for key, value in sorted(data.items())
+        )
+        secret_key = hmac.new(
+            b"WebAppData",
+            BOT_TOKEN.encode("utf-8"),
+            hashlib.sha256
+        ).digest()
+        calculated_hash = hmac.new(
+            secret_key,
+            data_check_string.encode("utf-8"),
+            hashlib.sha256
+        ).hexdigest()
+
+        if not hmac.compare_digest(calculated_hash, received_hash):
+            return None
+
+        user_data = json.loads(data.get("user", "{}"))
+        if not isinstance(user_data, dict):
+            return None
+        user_id = user_data.get("id")
+        return str(user_id) if user_id is not None else None
+
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return None
+
+
+def check_tryon_rate_limit(user_id):
+    """Ограничивает частоту генераций на пользователя."""
+    now = time.time()
+    requests = user_tryon_requests[user_id]
+
+    while requests and now - requests[0] > 86400:
+        requests.popleft()
+
+    recent_requests = [
+        timestamp for timestamp in requests
+        if now - timestamp < TRYON_RATE_WINDOW_SECONDS
+    ]
+
+    if len(recent_requests) >= TRYON_RATE_LIMIT:
+        return False, "Слишком много запросов. Попробуйте позже."
+
+    if len(requests) >= TRYON_DAILY_LIMIT:
+        return False, "Достигнут дневной лимит примерок. Попробуйте завтра."
+
+    requests.append(now)
+    return True, None
+
+
 async def tryon_handler(request):
+    # Без подлинного Telegram initData платная генерация запрещена.
+    init_data = request.headers.get("X-Telegram-Init-Data", "")
+    telegram_user_id = verify_telegram_init_data(init_data)
+
+    if not telegram_user_id:
+        return web.json_response(
+            {
+                "success": False,
+                "error": "Откройте примерочную через Telegram, чтобы продолжить."
+            },
+            status=401
+        )
+
+    allowed, limit_error = check_tryon_rate_limit(telegram_user_id)
+    if not allowed:
+        return web.json_response(
+            {"success": False, "error": limit_error},
+            status=429
+        )
+
     try:
         reader = await request.multipart()
 
@@ -581,19 +705,25 @@ async def size_check_handler(request):
 
 @web.middleware
 async def cors_middleware(request, handler):
+    origin = request.headers.get("Origin", "").rstrip("/")
 
     if request.method == "OPTIONS":
-        response = web.Response()
+        if origin not in CORS_ALLOWED_ORIGINS:
+            return web.Response(status=403)
+        response = web.Response(status=204)
     else:
         response = await handler(request)
 
-    response.headers["Access-Control-Allow-Origin"] = "*"
-    response.headers["Access-Control-Allow-Methods"] = (
-        "POST, GET, OPTIONS"
-    )
-    response.headers["Access-Control-Allow-Headers"] = (
-        "Content-Type"
-    )
+    if origin and origin in CORS_ALLOWED_ORIGINS:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Vary"] = "Origin"
+        response.headers["Access-Control-Allow-Methods"] = (
+            "POST, GET, OPTIONS"
+        )
+        response.headers["Access-Control-Allow-Headers"] = (
+            "Content-Type, X-Telegram-Init-Data"
+        )
+        response.headers["Access-Control-Max-Age"] = "600"
 
     return response
 
@@ -618,23 +748,19 @@ async def start_web_server():
         size_check_handler
     )
 
-    app.router.add_options(
-        "/api/size-check",
-        size_check_handler
-    )
-
     runner = web.AppRunner(app)
     await runner.setup()
 
+    port = int(os.getenv("PORT", "8001"))
     site = web.TCPSite(
         runner,
         "0.0.0.0",
-        8001
+        port
     )
 
     await site.start()
 
-    print("API-сервер запущен: http://localhost:8001")
+    print(f"API-сервер запущен на порту {port}")
     print(
         "Проверка размеров:",
         "ВКЛЮЧЕНА" if OPENAI_SIZE_CHECK_ENABLED else "ВЫКЛЮЧЕНА"
